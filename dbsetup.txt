@@ -1,0 +1,93 @@
+-- Create a new database named 'detail_shop' if it doesn't exist
+CREATE DATABASE IF NOT EXISTS detail_shop;
+USE detail_shop;
+
+-- Table for user roles
+CREATE TABLE `roles` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `name` VARCHAR(50) NOT NULL UNIQUE
+);
+
+-- Insert the three roles we need
+INSERT INTO `roles` (`name`) VALUES ('Admin'), ('Detailer'), ('Customer');
+
+-- Table for users
+CREATE TABLE `users` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `username` VARCHAR(150) NOT NULL UNIQUE,
+  `email` VARCHAR(150) NOT NULL UNIQUE,
+  `password_hash` VARCHAR(255) NOT NULL,
+  `role_id` INT NOT NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`role_id`) REFERENCES `roles`(`id`)
+);
+
+-- Table for services offered by the shop
+CREATE TABLE `services` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `name` VARCHAR(100) NOT NULL,
+  `description` TEXT,
+  `price` DECIMAL(10, 2) NOT NULL
+);
+
+-- Table for customer vehicles
+CREATE TABLE `vehicles` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `customer_id` INT NOT NULL,
+  `make` VARCHAR(100) NOT NULL,
+  `model` VARCHAR(100) NOT NULL,
+  `year` INT NOT NULL,
+  `license_plate` VARCHAR(20) NOT NULL,
+  FOREIGN KEY (`customer_id`) REFERENCES `users`(`id`)
+);
+
+-- Table for jobs
+CREATE TABLE `jobs` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `vehicle_id` INT NOT NULL,
+  `customer_id` INT NOT NULL,
+  `detailer_id` INT,
+  `status` VARCHAR(50) NOT NULL DEFAULT 'Pending Approval', -- e.g., Pending Approval, Assigned, In Progress, Paused, Finished, Picked Up
+  `priority` INT DEFAULT 3, -- 1=High, 2=Medium, 3=Low
+  `date_created` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`vehicle_id`) REFERENCES `vehicles`(`id`),
+  FOREIGN KEY (`customer_id`) REFERENCES `users`(`id`),
+  FOREIGN KEY (`detailer_id`) REFERENCES `users`(`id`)
+);
+
+-- Association table for the many-to-many relationship between jobs and services
+CREATE TABLE `job_services` (
+  `job_id` INT NOT NULL,
+  `service_id` INT NOT NULL,
+  PRIMARY KEY (`job_id`, `service_id`),
+  FOREIGN KEY (`job_id`) REFERENCES `jobs`(`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`service_id`) REFERENCES `services`(`id`) ON DELETE CASCADE
+);
+
+-- Table for job timestamps (start, pause, finish)
+CREATE TABLE `job_timestamps` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `job_id` INT NOT NULL,
+  `status` VARCHAR(50) NOT NULL, -- 'Started', 'Paused', 'Finished'
+  `timestamp` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`job_id`) REFERENCES `jobs`(`id`) ON DELETE CASCADE
+);
+
+-- Table for vehicle check-in photos
+CREATE TABLE `photos` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `job_id` INT NOT NULL,
+  `filename` VARCHAR(255) NOT NULL,
+  `uploaded_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`job_id`) REFERENCES `jobs`(`id`) ON DELETE CASCADE
+);
+
+-- Table for the vehicle check-in checklist
+CREATE TABLE `vehicle_checklist` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `job_id` INT NOT NULL,
+  `item_name` VARCHAR(255) NOT NULL, -- e.g., 'Front Bumper Scratches'
+  `item_status` VARCHAR(100) NOT NULL, -- e.g., 'Present', 'Not Present', 'N/A'
+  `notes` TEXT,
+  FOREIGN KEY (`job_id`) REFERENCES `jobs`(`id`) ON DELETE CASCADE
+);
